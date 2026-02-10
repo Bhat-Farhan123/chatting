@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VoxConnect</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+
+<body>
+
+<div class="chat-container">
+  <div class="header">🎙 VoxConnect</div>
+  <div class="status" id="status">Connecting...</div>
+  <div class="messages" id="messages"></div>
+
+  <div class="input-area">
+    <input type="text" id="messageInput" placeholder="Type a message..." />
+    <button class="send-btn" id="sendBtn">Send</button>
+    <button class="next-btn" id="nextBtn">Next</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const statusDiv = document.getElementById("status");
+  const messagesDiv = document.getElementById("messages");
+  const input = document.getElementById("messageInput");
+  const sendBtn = document.getElementById("sendBtn");
+  const nextBtn = document.getElementById("nextBtn");
+
+  let currentRoom = null;
+
+  socket.emit("join");
+
+  socket.on("waiting", () => {
+    statusDiv.innerText = "Waiting for partner...";
+  });
+
+  socket.on("matched", (room) => {
+    currentRoom = room;
+    statusDiv.innerText = "Connected to stranger";
+    messagesDiv.innerHTML = "";
+  });
+
+  sendBtn.addEventListener("click", sendMessage);
+  input.addEventListener("keypress", (e) => {
+    if (e.key === "Enter") sendMessage();
+  });
+
+  function sendMessage() {
+    const message = input.value.trim();
+    if (!message || !currentRoom) return;
+
+    addMessage(message, "me");
+    socket.emit("user-message", { room: currentRoom, message });
+    input.value = "";
+  }
+
+  socket.on("server-message", (message) => {
+    addMessage(message, "stranger");
+  });
+
+  nextBtn.addEventListener("click", () => {
+    if (!currentRoom) return;
+    socket.emit("next", currentRoom);
+    currentRoom = null;
+    statusDiv.innerText = "Finding new partner...";
+    messagesDiv.innerHTML = "";
+    socket.emit("join");
+  });
+
+  function addMessage(text, type) {
+    const div = document.createElement("div");
+    div.classList.add("message", type);
+    div.innerText = text;
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+</script>
+
+</body>
+</html>
